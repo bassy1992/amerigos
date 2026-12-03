@@ -41,7 +41,11 @@ ALLOWED_HOSTS = [
 ]
 RAILWAY_PUBLIC_DOMAIN = os.environ.get("RAILWAY_PUBLIC_DOMAIN")
 RAILWAY_PRIVATE_DOMAIN = os.environ.get("RAILWAY_PRIVATE_DOMAIN")
-for railway_host in (RAILWAY_PUBLIC_DOMAIN, RAILWAY_PRIVATE_DOMAIN):
+railway_public_domains = [RAILWAY_PUBLIC_DOMAIN] if RAILWAY_PUBLIC_DOMAIN else []
+if not DEBUG and "amerigos-production.up.railway.app" not in railway_public_domains:
+    railway_public_domains.append("amerigos-production.up.railway.app")
+
+for railway_host in (*railway_public_domains, RAILWAY_PRIVATE_DOMAIN):
     if railway_host and railway_host not in ALLOWED_HOSTS:
         ALLOWED_HOSTS.append(railway_host)
 
@@ -50,8 +54,8 @@ CSRF_TRUSTED_ORIGINS = [
     for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
     if origin.strip()
 ]
-if RAILWAY_PUBLIC_DOMAIN:
-    railway_origin = f"https://{RAILWAY_PUBLIC_DOMAIN}"
+for railway_domain in railway_public_domains:
+    railway_origin = f"https://{railway_domain}"
     if railway_origin not in CSRF_TRUSTED_ORIGINS:
         CSRF_TRUSTED_ORIGINS.append(railway_origin)
 
