@@ -1,0 +1,14 @@
+{
+  "title": "Amerigoshops",
+  "description": "Shop a wide range of products in one place, compare options, and find everyday essentials with convenient browsing and purchasing.",
+  "icons": {
+    "icon": "/images/amerigoshops-logo.jpeg"
+  },
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

@@ -1,0 +1,121 @@
+{% extends "admin/index.html" %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .storefront-kpis .small-box {
+      border-radius: 0.75rem;
+      box-shadow: 0 0.25rem 1rem rgb(20 32 66 / 10%);
+      overflow: hidden;
+    }
+    .storefront-kpis .small-box .inner {
+      padding: 1.25rem;
+    }
+    .storefront-kpis .small-box h3 {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .storefront-kpis .small-box .icon {
+      top: 0.75rem;
+    }
+    .storefront-kpis .small-box-footer {
+      padding: 0.65rem;
+    }
+    .storefront-note {
+      border-left: 4px solid #ff9b19;
+      border-radius: 0.5rem;
+    }
+  </style>
+{% endblock %}
+
+{% block content %}
+  <section class="mb-4" aria-labelledby="storefront-overview-heading">
+    <div class="d-flex flex-wrap align-items-end justify-content-between mb-3">
+      <div>
+        <h2 id="storefront-overview-heading" class="h3 mb-1">Storefront overview</h2>
+        <p class="text-muted mb-0">A quick view of your demo catalog and shopper activity.</p>
+      </div>
+      <span class="badge badge-info mt-2">Demo environment</span>
+    </div>
+
+    <div class="row storefront-kpis">
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-primary">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.product_count }}</h3>
+            <p>Products</p>
+          </div>
+          <div class="icon"><i class="fas fa-box-open" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_product_changelist' %}" class="small-box-footer">
+            Manage catalog <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-success">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.active_product_count }}</h3>
+            <p>Active listings</p>
+          </div>
+          <div class="icon"><i class="fas fa-check-circle" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_product_changelist' %}?active__exact=1" class="small-box-footer">
+            View active products <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-info">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.cart_count }}</h3>
+            <p>Demo carts</p>
+          </div>
+          <div class="icon"><i class="fas fa-shopping-cart" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_cart_changelist' %}" class="small-box-footer">
+            View carts <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-warning">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.cart_item_count }}</h3>
+            <p>Items in carts</p>
+          </div>
+          <div class="icon"><i class="fas fa-boxes" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_cartitem_changelist' %}" class="small-box-footer">
+            View cart items <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-secondary">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.favorite_count }}</h3>
+            <p>Saved favorites</p>
+          </div>
+          <div class="icon"><i class="fas fa-heart" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_favorite_changelist' %}" class="small-box-footer">
+            View favorites <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+      <div class="col-xl col-md-6">
+        <div class="small-box bg-danger">
+          <div class="inner">
+            <h3>{{ storefront_dashboard.order_count }}</h3>
+            <p>Demo orders</p>
+          </div>
+          <div class="icon"><i class="fas fa-receipt" aria-hidden="true"></i></div>
+          <a href="{% url 'admin:storefront_order_changelist' %}" class="small-box-footer">
+            Review orders <i class="fas fa-arrow-circle-right" aria-hidden="true"></i>
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <div class="storefront-note bg-light px-3 py-2 text-muted">
+      Demo orders are saved for review. Payment and fulfillment are not connected.
+    </div>
+  </section>
+  {{ block.super }}
+{% endblock %}

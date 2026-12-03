@@ -1,0 +1,107 @@
+from django.db import models
+
+
+class Product(models.Model):
+    name = models.CharField(max_length=240)
+    price = models.DecimalField(max_digits=9, decimal_places=2)
+    old_price = models.DecimalField(max_digits=9, decimal_places=2)
+    category = models.CharField(max_length=80, db_index=True)
+    image = models.URLField(max_length=500)
+    badge = models.CharField(max_length=40)
+    rating = models.DecimalField(max_digits=2, decimal_places=1)
+    review_count = models.PositiveIntegerField()
+    description = models.TextField()
+    active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return self.name
+
+
+class Cart(models.Model):
+    session_key = models.CharField(max_length=40, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class CartItem(models.Model):
+    cart = models.ForeignKey(Cart, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.CASCADE)
+    quantity = models.PositiveSmallIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["cart", "product"], name="unique_cart_product"),
+            models.CheckConstraint(condition=models.Q(quantity__gte=1), name="cart_item_quantity_positive"),
+        ]
+
+
+class Favorite(models.Model):
+    session_key = models.CharField(max_length=40)
+    product = models.ForeignKey(Product, on_delete=models.CASCADE)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["session_key", "product"], name="unique_session_favorite"),
+        ]
+
+
+class Order(models.Model):
+    class Status(models.TextChoices):
+        RECEIVED = "received", "Received"
+
+    class ShippingSpeed(models.TextChoices):
+        STANDARD = "standard", "Standard"
+        EXPRESS = "express", "Express"
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.RECEIVED
+    )
+    payment_status = models.CharField(max_length=20, default="not_processed")
+    shipping_speed = models.CharField(max_length=10, choices=ShippingSpeed.choices)
+    first_name = models.CharField(max_length=80)
+    last_name = models.CharField(max_length=80)
+    email = models.EmailField()
+    street = models.CharField(max_length=255)
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=2)
+    zip_code = models.CharField(max_length=5)
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    shipping = models.DecimalField(max_digits=12, decimal_places=2)
+    tax = models.DecimalField(max_digits=12, decimal_places=2)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self):
+        return f"Order {self.order_number}"
+
+    @property
+    def order_number(self):
+        return f"AS-{self.pk:06d}"
+
+    @property
+    def customer_name(self):
+        return f"{self.first_name} {self.last_name}"
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(
+        Product, on_delete=models.SET_NULL, null=True, blank=True
+    )
+    product_name = models.CharField(max_length=240)
+    product_image = models.URLField(max_length=500)
+    unit_price = models.DecimalField(max_digits=9, decimal_places=2)
+    quantity = models.PositiveSmallIntegerField()
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self):
+        return f"{self.product_name} x {self.quantity}"

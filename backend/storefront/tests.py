@@ -1,0 +1,269 @@
+import json
+from decimal import Decimal
+
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase
+
+from storefront.models import CartItem, Order, OrderItem, Product
+
+
+class StorefrontApiTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.product = Product.objects.create(
+            name="Sample lamp",
+            price=Decimal("16.88"),
+            old_price=Decimal("24.88"),
+            category="Home",
+            image="https://example.com/lamp.jpg",
+            badge="Price drop",
+            rating=Decimal("4.6"),
+            review_count=956,
+            description="A demo lamp.",
+        )
+        cls.cheaper_product = Product.objects.create(
+            name="Sample vase",
+            price=Decimal("9.99"),
+            old_price=Decimal("14.99"),
+            category="Home",
+            image="https://example.com/vase.jpg",
+            badge="Special buy",
+            rating=Decimal("4.2"),
+            review_count=20,
+            description="A demo vase.",
+        )
+
+    def post_json(self, url, payload):
+        return self.client.post(
+            url, data=json.dumps(payload), content_type="application/json"
+        )
+
+    def checkout_payload(self, **overrides):
+        payload = {
+            "acknowledged": True,
+            "shipping_speed": "standard",
+            "first_name": "Alex",
+            "last_name": "Shopper",
+            "email": "alex@example.com",
+            "street": "123 Example Lane",
+            "city": "Sacramento",
+            "state": "ca",
+            "zip": "95829",
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_product_list_supports_search_category_and_price_ordering(self):
+        response = self.client.get("/api/products/?q=Sample&category=home&ordering=price_asc")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.json()["results"]],
+            [self.cheaper_product.id, self.product.id],
+        )
+        self.assertEqual(response.json()["results"][0]["price"], "9.99")
+
+    def test_initial_migration_seeds_frontend_catalog(self):
+        response = self.client.get("/api/products/")
+
+        self.assertEqual(response.status_code, 200)
+        seeded_products = [
+            item for item in response.json()["results"] if item["id"] in range(1, 7)
+        ]
+        self.assertEqual(len(seeded_products), 6)
+        self.assertEqual(seeded_products[0]["name"], "Beautiful 6 qt. Touchscreen Air Fryer, Sage Green by Drew Barrymore")
+
+    def test_admin_requires_authentication_and_lists_catalog_for_staff(self):
+        response = self.client.get("/admin/")
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/admin/login/", response.url)
+        login_page = self.client.get(response.url)
+        self.assertContains(login_page, "Amerigoshops Admin")
+        self.assertContains(login_page, "/static/jazzmin/css/main.css")
+
+        admin_user = get_user_model().objects.create_superuser(
+            username="store-admin",
+            email="store-admin@example.com",
+            password="test-password-for-admin",
+        )
+        self.client.force_login(admin_user)
+        dashboard = self.client.get("/admin/")
+        self.assertEqual(dashboard.status_code, 200)
+        self.assertContains(dashboard, "Storefront overview")
+        self.assertEqual(
+            dashboard.context["storefront_dashboard"]["product_count"],
+            Product.objects.count(),
+        )
+        self.assertEqual(
+            dashboard.context["storefront_dashboard"]["order_count"],
+            Order.objects.count(),
+        )
+
+        response = self.client.get("/admin/storefront/product/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.product.name)
+        self.assertContains(response, "Amerigoshops")
+
+    def test_invalid_ordering_returns_a_client_error(self):
+        response = self.client.get("/api/products/?ordering=random")
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("error", response.json())
+
+    def test_browser_mutations_require_a_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        denied = client.post(
+            "/api/cart/items/",
+            data=json.dumps({"product_id": self.product.id, "quantity": 1}),
+            content_type="application/json",
+        )
+        self.assertEqual(denied.status_code, 403)
+
+        token = client.get("/api/csrf/").json()["csrfToken"]
+        allowed = client.post(
+            "/api/cart/items/",
+            data=json.dumps({"product_id": self.product.id, "quantity": 1}),
+            content_type="application/json",
+            HTTP_X_CSRFTOKEN=token,
+        )
+        self.assertEqual(allowed.status_code, 201)
+
+    def test_cart_is_session_scoped_and_rejects_bad_quantities(self):
+        response = self.post_json(
+            "/api/cart/items/", {"product_id": self.product.id, "quantity": 2}
+        )
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.json()["count"], 2)
+
+        invalid = self.post_json(
+            "/api/cart/items/", {"product_id": self.product.id, "quantity": 0}
+        )
+        self.assertEqual(invalid.status_code, 400)
+        self.assertEqual(self.client.get("/api/cart/").json()["count"], 2)
+
+        another_session = self.client_class()
+        self.assertEqual(another_session.get("/api/cart/").json()["count"], 0)
+
+    def test_cart_item_can_be_removed_by_setting_quantity_to_zero(self):
+        self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
+
+        response = self.client.patch(
+            f"/api/cart/items/{self.product.id}/",
+            data=json.dumps({"quantity": 0}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["count"], 0)
+        self.assertFalse(CartItem.objects.exists())
+
+    def test_favorites_are_idempotent_and_session_scoped(self):
+        self.post_json("/api/favorites/", {"product_id": self.product.id})
+        response = self.post_json("/api/favorites/", {"product_id": self.product.id})
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(response.json()["results"]), 1)
+        self.assertEqual(self.client_class().get("/api/favorites/").json()["results"], [])
+
+    def test_delivery_preference_is_validated_and_saved_to_session(self):
+        response = self.client.put(
+            "/api/delivery-preference/",
+            data=json.dumps({"method": "Pickup", "zip": "90210"}),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"method": "Pickup", "zip": "90210"})
+        invalid = self.client.put(
+            "/api/delivery-preference/",
+            data=json.dumps({"method": "Drone", "zip": "bad"}),
+            content_type="application/json",
+        )
+        self.assertEqual(invalid.status_code, 400)
+
+    def test_checkout_records_order_snapshot_and_clears_the_cart(self):
+        self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
+
+        response = self.post_json(
+            "/api/checkout/", self.checkout_payload()
+        )
+
+        self.assertEqual(response.status_code, 201)
+        self.assertTrue(response.json()["order_placed"])
+        self.assertTrue(response.json()["order_recorded"])
+        self.assertEqual(response.json()["order_number"], "AS-000001")
+        self.assertEqual(response.json()["status"], Order.Status.RECEIVED)
+        self.assertEqual(response.json()["payment_status"], "not_processed")
+        self.assertFalse(response.json()["charged"])
+        self.assertEqual(response.json()["total"], "24.26")
+        order = Order.objects.get(pk=response.json()["order_id"])
+        self.assertEqual(order.customer_name, "Alex Shopper")
+        self.assertEqual(order.state, "CA")
+        self.assertEqual(order.zip_code, "95829")
+        self.assertEqual(order.items.count(), 1)
+        order_item = order.items.get()
+        self.assertEqual(order_item.product_name, "Sample lamp")
+        self.assertEqual(order_item.unit_price, Decimal("16.88"))
+        self.assertEqual(order_item.quantity, 1)
+        self.assertEqual(order_item.line_total, Decimal("16.88"))
+
+        self.product.name = "Updated lamp"
+        self.product.price = Decimal("99.99")
+        self.product.save(update_fields=["name", "price"])
+        order_item.refresh_from_db()
+        self.assertEqual(order_item.product_name, "Sample lamp")
+        self.assertEqual(order_item.unit_price, Decimal("16.88"))
+        self.assertEqual(self.client.get("/api/cart/").json()["count"], 0)
+
+        admin_user = get_user_model().objects.create_superuser(
+            username="orders-admin",
+            email="orders-admin@example.com",
+            password="test-password-for-orders",
+        )
+        self.client.force_login(admin_user)
+        order_list = self.client.get("/admin/storefront/order/")
+        self.assertContains(order_list, order.order_number)
+        order_detail = self.client.get(
+            f"/admin/storefront/order/{order.pk}/change/"
+        )
+        self.assertEqual(order_detail.status_code, 200)
+        self.assertContains(order_detail, "Sample lamp")
+
+    def test_checkout_applies_free_and_express_shipping(self):
+        self.post_json("/api/cart/items/", {"product_id": 1, "quantity": 1})
+        standard = self.post_json(
+            "/api/checkout/", self.checkout_payload()
+        )
+        self.assertEqual(standard.json()["shipping"], "0.00")
+        self.assertEqual(standard.json()["tax"], "4.87")
+        self.assertEqual(standard.json()["total"], "63.87")
+
+        self.post_json("/api/cart/items/", {"product_id": 1, "quantity": 1})
+        express = self.post_json(
+            "/api/checkout/", self.checkout_payload(shipping_speed="express")
+        )
+        self.assertEqual(express.json()["shipping"], "12.99")
+        self.assertEqual(express.json()["total"], "76.86")
+
+    def test_checkout_requires_acknowledgement_and_nonempty_cart(self):
+        not_acknowledged = self.post_json("/api/checkout/", {"acknowledged": False})
+        self.assertEqual(not_acknowledged.status_code, 400)
+
+        self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
+        invalid_speed = self.post_json(
+            "/api/checkout/", self.checkout_payload(shipping_speed="overnight")
+        )
+        self.assertEqual(invalid_speed.status_code, 400)
+
+    def test_checkout_validates_customer_details_without_clearing_cart(self):
+        self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
+
+        invalid_email = self.post_json(
+            "/api/checkout/", self.checkout_payload(email="not-an-email")
+        )
+
+        self.assertEqual(invalid_email.status_code, 400)
+        self.assertIn("email", invalid_email.json()["error"])
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(self.client.get("/api/cart/").json()["count"], 1)
