@@ -1,3 +1,4 @@
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -6,7 +7,16 @@ class Product(models.Model):
     price = models.DecimalField(max_digits=9, decimal_places=2)
     old_price = models.DecimalField(max_digits=9, decimal_places=2)
     category = models.CharField(max_length=80, db_index=True)
-    image = models.URLField(max_length=500)
+    image = models.URLField(
+        max_length=500,
+        blank=True,
+        help_text="Use an image URL, or upload an image below.",
+    )
+    image_upload = models.ImageField(
+        upload_to="products/",
+        blank=True,
+        help_text="Uploaded to DigitalOcean Spaces in production.",
+    )
     badge = models.CharField(max_length=40)
     rating = models.DecimalField(max_digits=2, decimal_places=1)
     review_count = models.PositiveIntegerField()
@@ -18,6 +28,19 @@ class Product(models.Model):
 
     def __str__(self):
         return self.name
+
+    def clean(self):
+        super().clean()
+        if not self.image and not self.image_upload:
+            raise ValidationError(
+                {"image": "Provide an image URL or upload a product image."}
+            )
+
+    @property
+    def display_image_url(self):
+        if self.image_upload:
+            return self.image_upload.url
+        return self.image
 
 
 class Cart(models.Model):

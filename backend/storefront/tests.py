@@ -1,8 +1,13 @@
 import json
+from io import BytesIO
 from decimal import Decimal
+from tempfile import TemporaryDirectory
 
 from django.contrib.auth import get_user_model
-from django.test import Client, TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client, TestCase, override_settings
+from django.urls import reverse
+from PIL import Image
 
 from storefront.models import CartItem, Order, OrderItem, Product
 
@@ -104,6 +109,63 @@ class StorefrontApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, self.product.name)
         self.assertContains(response, "Amerigoshops")
+
+    def test_admin_uploaded_product_image_is_returned_by_catalog_api(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="image-admin",
+            email="image-admin@example.com",
+            password="test-password-for-image-admin",
+        )
+        self.client.force_login(admin_user)
+
+        image_buffer = BytesIO()
+        Image.new("RGB", (2, 2), color="blue").save(image_buffer, format="PNG")
+        image_upload = SimpleUploadedFile(
+            "uploaded-product.png",
+            image_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        with TemporaryDirectory() as media_root, override_settings(
+            MEDIA_ROOT=media_root,
+            DO_SPACES_ENABLED=True,
+        ):
+            response = self.client.post(
+                reverse("admin:storefront_product_add"),
+                {
+                    "name": "Uploaded product",
+                    "price": "19.99",
+                    "old_price": "25.00",
+                    "category": "Home",
+                    "image": "",
+                    "image_upload": image_upload,
+                    "badge": "New",
+                    "rating": "4.5",
+                    "review_count": "10",
+                    "description": "Added through Django admin.",
+                    "active": "on",
+                },
+            )
+            self.assertEqual(
+                response.status_code,
+                302,
+                (
+                    response.context["adminform"].form.errors.as_json()
+                    if response.context
+                    else ""
+                ),
+            )
+
+            product = Product.objects.get(name="Uploaded product")
+            api_response = self.client.get("/api/products/")
+            uploaded_product = next(
+                item
+                for item in api_response.json()["results"]
+                if item["id"] == product.id
+            )
+
+            self.assertEqual(uploaded_product["image"], product.image_upload.url)
+            self.assertTrue(uploaded_product["image"].startswith("/media/products/"))
 
     def test_invalid_ordering_returns_a_client_error(self):
         response = self.client.get("/api/products/?ordering=random")

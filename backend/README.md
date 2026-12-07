@@ -28,6 +28,11 @@ orders. Products can be managed directly, while cart/favorite session records
 and orders are read-only. Create an administrator account locally with
 `python manage.py createsuperuser`.
 
+In **Storefront → Products**, create a product and either enter an image URL or
+upload an image. Keep **Active** checked for the product to appear in the
+storefront. The frontend reads active products from `/api/products/`; refresh
+the storefront after saving.
+
 Run the frontend in a second terminal with `cd ..\frontend` and `pnpm dev`.
 Vite proxies `/api/` requests to `http://127.0.0.1:8000`; set `DJANGO_API_URL`
 before starting Vite to use a different backend address.
@@ -96,6 +101,12 @@ directory so the Docker build can access both `frontend/` and `backend/`.
      CSRF trusted origins automatically. For a custom domain, also add it to
      `DJANGO_ALLOWED_HOSTS` and its HTTPS origin to
      `DJANGO_CSRF_TRUSTED_ORIGINS`.
+   - To upload product images, create a DigitalOcean Space and add
+     `DO_SPACES_BUCKET`, `DO_SPACES_REGION`, `DO_SPACES_ACCESS_KEY_ID`, and
+     `DO_SPACES_SECRET_ACCESS_KEY`. Grant public read access to uploaded
+     objects. Keep the access key and secret private; do not commit them.
+     Until all four variables are configured, production allows image URLs
+     but disables file uploads so they are not lost on redeploy.
 3. Generate a public domain and set the service health check path to
    `/api/health/`.
 4. Deploy. The container runs migrations before starting Gunicorn; `collectstatic`

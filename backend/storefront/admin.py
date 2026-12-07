@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.utils.html import format_html
 
@@ -14,11 +15,20 @@ class ProductAdmin(admin.ModelAdmin):
     ordering = ("id",)
     list_per_page = 25
 
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = super().get_readonly_fields(request, obj)
+        if not settings.DEBUG and not settings.DO_SPACES_ENABLED:
+            return (*readonly_fields, "image_upload")
+        return readonly_fields
+
     @admin.display(description="Preview")
     def image_preview(self, product):
+        image_url = product.display_image_url
+        if not image_url:
+            return "No image"
         return format_html(
             '<img src="{}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:10px;">',
-            product.image,
+            image_url,
         )
 
 

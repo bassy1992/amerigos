@@ -130,8 +130,43 @@ STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").is_dir() else []
 WHITENOISE_ROOT = BASE_DIR / "static" / "frontend"
+MEDIA_ROOT = BASE_DIR / "media"
+
+DO_SPACES_BUCKET = os.environ.get("DO_SPACES_BUCKET", "").strip()
+DO_SPACES_REGION = os.environ.get("DO_SPACES_REGION", "").strip()
+DO_SPACES_ACCESS_KEY_ID = os.environ.get("DO_SPACES_ACCESS_KEY_ID", "").strip()
+DO_SPACES_SECRET_ACCESS_KEY = os.environ.get("DO_SPACES_SECRET_ACCESS_KEY", "").strip()
+spaces_values = (
+    DO_SPACES_BUCKET,
+    DO_SPACES_REGION,
+    DO_SPACES_ACCESS_KEY_ID,
+    DO_SPACES_SECRET_ACCESS_KEY,
+)
+if any(spaces_values) and not all(spaces_values):
+    raise ImproperlyConfigured(
+        "Set all DO_SPACES_BUCKET, DO_SPACES_REGION, "
+        "DO_SPACES_ACCESS_KEY_ID, and DO_SPACES_SECRET_ACCESS_KEY values."
+    )
+DO_SPACES_ENABLED = all(spaces_values)
+
+default_storage_backend = "django.core.files.storage.FileSystemStorage"
+MEDIA_URL = "/media/"
+if DO_SPACES_ENABLED:
+    AWS_ACCESS_KEY_ID = DO_SPACES_ACCESS_KEY_ID
+    AWS_SECRET_ACCESS_KEY = DO_SPACES_SECRET_ACCESS_KEY
+    AWS_STORAGE_BUCKET_NAME = DO_SPACES_BUCKET
+    AWS_S3_REGION_NAME = DO_SPACES_REGION
+    AWS_S3_ENDPOINT_URL = f"https://{DO_SPACES_REGION}.digitaloceanspaces.com"
+    AWS_S3_CUSTOM_DOMAIN = f"{DO_SPACES_BUCKET}.{DO_SPACES_REGION}.digitaloceanspaces.com"
+    AWS_S3_SIGNATURE_VERSION = "s3v4"
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = "public-read"
+    AWS_QUERYSTRING_AUTH = False
+    default_storage_backend = "storages.backends.s3.S3Storage"
+    MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN}/"
+
 STORAGES = {
-    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "default": {"BACKEND": default_storage_backend},
     "staticfiles": {
         "BACKEND": (
             "django.contrib.staticfiles.storage.StaticFilesStorage"
