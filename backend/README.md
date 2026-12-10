@@ -53,20 +53,18 @@ before starting Vite to use a different backend address.
 | GET, PUT | `/api/delivery-preference/` | Read or set `{ "method": "Shipping", "zip": "95829" }` |
 | POST | `/api/checkout/` | Validate the cart and store a demo order |
 
-Cart and favorites are scoped to the anonymous Django session cookie. Delivery
-preferences are stored in that session and are not written to the database.
-Checkout requires `acknowledged`, `shipping_speed` (`standard` or `express`),
-and customer fields `first_name`, `last_name`, `email`, `street`, `city`,
-`state`, and `zip`. The server calculates totals from the current cart, creates
-an order with immutable item/price snapshots, then clears the cart. The
-response includes an order number; `charged` is always false and payment
-details are neither requested nor processed. Customer details in demo orders
-are persistent and visible to admins, so do not submit real personal
-information. Expired sessions and their associated cart/favorite rows can be
-cleared periodically with
-`python manage.py purge_expired_shopping_data`.
-Checkout totals use the demo's GH₵35 free-shipping threshold,
-GH₵5.99 standard/ GH₵12.99 express shipping, and illustrative 8.25% tax.
+Cart and favorites are scoped to the anonymous Django session cookie. The
+delivery-preference endpoint remains available for API clients, but the
+storefront does not use it. Checkout requires `acknowledged` and customer
+fields `first_name`, `last_name`, and `email`. The server calculates totals
+from the current cart, applies illustrative 8.25% tax with no shipping charge,
+creates an order with immutable item/price snapshots, then clears the cart.
+New demo orders do not collect address or shipping-speed details. The response
+includes an order number; `charged` is always false and payment details are
+neither requested nor processed. Customer contact details in demo orders are
+persistent and visible to admins, so use sample information only. Expired
+sessions and their associated cart/favorite rows can be cleared periodically
+with `python manage.py purge_expired_shopping_data`.
 
 Unsafe HTTP methods require Django CSRF protection. When calling the API from a
 separate development origin, proxy `/api/` through the frontend dev server or

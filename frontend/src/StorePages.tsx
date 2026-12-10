@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 export const pageLinks = [
   ['about', 'Our story'], ['contact', 'Contact & support'], ['faq', 'FAQs'],
-  ['shipping', 'Shipping & delivery'], ['returns', 'Returns & refunds'],
+  ['returns', 'Returns & refunds'],
   ['privacy', 'Privacy'], ['terms', 'Terms of use'],
 ]
 const content: Record<string, { title: string; intro: string; sections: [string, string][] }> = {
@@ -13,40 +13,33 @@ const content: Record<string, { title: string; intro: string; sections: [string,
   ] },
   contact: { title: 'A little help, right this way.', intro: 'Find the right starting point for your shopping questions.', sections: [
     ['Shopping questions', 'Explore our FAQs for help with the demo cart, saved favorites, and product browsing.'],
-    ['Delivery or returns?', 'Visit Shipping & delivery or Returns & refunds to understand the proposed experience. Delivery estimates and return policies are examples only.'],
+    ['Returns and refunds', 'Visit Returns & refunds to understand the proposed experience. Policies are examples only.'],
     ['Customer support availability', 'Live chat, email support, and enquiry submissions are not connected in this demo. Please do not enter personal or payment information.'],
   ] },
-  shipping: { title: 'From our world to your doorstep.', intro: 'Explore the delivery experience for a locally recorded demo order.', sections: [
-    ['Shipping', 'The demo displays a sample two-day shipping estimate. Actual delivery times, supported locations, carriers, and fees have not been configured.'],
-    ['Pickup & local delivery', 'Choose a shopping preference using the delivery selector. This updates your session preference only; no inventory is reserved and no delivery is scheduled.'],
-    ['Shipping fees', 'The cart previews a GH₵35.00 free-shipping threshold. This is illustrative, not an active offer. Checkout previews sample shipping charges and a fixed illustrative tax rate; these are not real fees.'],
-    ['Tracking a shipment', 'Demo orders are recorded for admin review, but no real shipment or tracking number is created. A live fulfillment service is not connected.'],
-  ] },
   returns: { title: 'More confidence. Less guesswork.', intro: 'A clear look at how returns would fit into the shopping experience.', sections: [
-    ['Demo return policy', 'No products are sold or shipped through this demo, so returns, exchanges, and refunds cannot be requested here.'],
-    ['Before a live launch', 'Return windows, eligible items, product-condition requirements, exceptions, and return shipping costs must be confirmed by the store operator.'],
+    ['Demo return policy', 'No products are sold through this demo, so returns, exchanges, and refunds cannot be requested here.'],
+    ['Before a live launch', 'Return windows, eligible items, product-condition requirements, and exceptions must be confirmed by the store operator.'],
     ['Refunds', 'No payment is collected. There are no charges to refund, and no bank or card details should be supplied.'],
   ] },
   privacy: { title: 'Your privacy, explained.', intro: 'A plain-language overview of this demonstration website — not a finalized legal policy.', sections: [
-    ['Your shopping session', 'Cart items, favorites, and delivery preferences are stored as demo data on the server and tied to a temporary browser session. They expire when that browser session ends. No account is created.'],
+    ['Your shopping session', 'Cart items and favorites are stored as demo data on the server and tied to a temporary browser session. They expire when that browser session ends. No account is created.'],
     ['External resources', 'Product photos load from Unsplash and fonts load from Google Fonts. Those requests may share standard connection details, such as your IP address, with those providers.'],
-    ['Personal information', 'When you place a demo order, the contact and address details you submit and the item/price snapshot are saved in the backend database and visible to store admins. These order records do not expire with your browser session and must be removed by an administrator. No payment details are requested or processed. Use sample details only; do not enter real personal information.'],
+    ['Personal information', 'When you place a demo order, the contact details you submit and the item/price snapshot are saved in the backend database and visible to store admins. These order records do not expire with your browser session and must be removed by an administrator. No payment details are requested or processed. Use sample details only; do not enter real personal information.'],
     ['Before production', 'The store operator must publish a complete privacy policy covering actual data practices, retention, cookies, user rights, and contact information before accepting customers.'],
   ] },
   terms: { title: 'A few things to know.', intro: 'Demo terms for exploring the Amerigoshops concept.', sections: [
-    ['Demonstration use only', 'This website is a storefront prototype. It does not offer products for sale, create real purchase agreements, or accept payments. Demo orders can be recorded in the backend for admin review, but they are not fulfilled.'],
+    ['Demonstration use only', 'This website is a storefront prototype. It does not offer products for sale, create real purchase agreements, or accept payments. Demo orders are recorded in the backend for admin review only.'],
     ['Product information', 'Descriptions, images, ratings, prices, and availability are sample content. Illustrative photography may not depict the named product exactly. Do not rely on this information for a purchase.'],
-    ['No live services', 'Cart actions, delivery preferences, and saved items simulate a shopping journey. Demo orders are saved for admin review but do not reserve stock, create accounts, schedule delivery, or process payment.'],
+    ['No live services', 'Cart actions and saved items simulate a shopping journey. Demo orders are saved for admin review but do not reserve stock, create accounts, or process payment.'],
     ['Before production', 'Final commercial terms, business details, governing law, customer rights, and policies require review by the store operator before launch.'],
   ] },
 }
 const faqs = [
-  ['Can I place a real order?', 'No real purchase is available. You can submit a demo order, which is saved for admin review, but it is not fulfilled and no payment is processed.'],
+  ['Can I place a real order?', 'No real purchase is available. You can submit a demo order, which is saved for admin review, but no payment is processed.'],
   ['How do I save a product?', 'Tap the heart on a product card or detail page. Open Favorites to find it again during this browser session, including after a page reload.'],
-  ['Will my cart stay after I refresh?', 'Yes. Cart items, favorites, and delivery preferences are tied to your temporary browser session. They persist after a reload and expire when the browser session ends.'],
-  ['How do I change my delivery preference?', 'Use the delivery selector on the homepage or product detail page. Choose Shipping, Pickup, or Delivery and enter a five-digit ZIP code. Availability is simulated.'],
+  ['Will my cart stay after I refresh?', 'Yes. Cart items and favorites are tied to your temporary browser session. They persist after a reload and expire when the browser session ends.'],
   ['Are product images and reviews real?', 'Images are illustrative stock photography, and displayed ratings and review counts are sample data. Product specifications are not verified retail listings.'],
-  ['Can I return an item or track an order?', 'Demo orders are not fulfilled, so there are no real items to return or shipments to track.'],
+  ['Can I return an item?', 'Demo orders are not processed as real purchases, so returns and refunds are unavailable.'],
 ]
 export function InformationPage({ page }: { page: string }) {
   const [filter, setFilter] = useState('')
@@ -59,11 +52,11 @@ export function InformationPage({ page }: { page: string }) {
     <div className="mt-8 grid items-start gap-7 md:grid-cols-[220px_1fr]">
       <nav aria-label="Information pages" className="flex gap-1 overflow-x-auto rounded-2xl border border-slate-200 bg-white p-2 md:flex-wrap md:overflow-visible md:flex-col md:p-3">{pageLinks.map(([slug, label]) => <a key={slug} href={`#/${slug}`} aria-current={page === slug ? 'page' : undefined} className={`flex min-h-11 shrink-0 items-center rounded-lg px-3 text-sm md:w-full ${page === slug ? 'bg-blue-50 font-bold text-[#143cba]' : 'hover:bg-slate-50'}`}>{label}</a>)}</nav>
       <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-9">{isFaq ? <>
-        <label htmlFor="faq-search" className="text-sm font-bold">Search frequently asked questions</label><input id="faq-search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Try “delivery” or “cart”" className="mb-5 mt-3 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-sm" />
+        <label htmlFor="faq-search" className="text-sm font-bold">Search frequently asked questions</label><input id="faq-search" value={filter} onChange={e => setFilter(e.target.value)} placeholder="Try “orders” or “cart”" className="mb-5 mt-3 min-h-12 w-full rounded-xl border border-slate-300 px-4 text-sm" />
         {faqs.filter(x => x.join(' ').toLowerCase().includes(filter.toLowerCase())).map(([q, a]) => <details key={q} className="border-b border-slate-200 py-2"><summary className="flex min-h-12 cursor-pointer items-center justify-between gap-5 text-base font-bold">{q}<span aria-hidden="true">+</span></summary><p className="pb-5 text-sm leading-7 text-[#53657d]">{a}</p></details>)}
         {!faqs.some(x => x.join(' ').toLowerCase().includes(filter.toLowerCase())) && <p className="py-8 text-sm">No matching questions. Try a different search.</p>}
       </> : data.sections.map(([title, text]) => <section key={title} className="mb-7 last:mb-0"><h2 className="text-xl font-bold">{title}</h2><p className="mt-3 text-base leading-7 text-[#53657d]">{text}</p></section>)}
-      {page === 'contact' && <div className="mt-7 flex flex-wrap gap-3">{[['faq', 'Browse FAQs'], ['shipping', 'Delivery guide'], ['returns', 'Returns guide']].map(([slug, label]) => <a href={`#/${slug}`} key={slug} className="inline-flex min-h-11 items-center rounded-xl bg-[#143cba] px-5 text-sm font-bold text-white">{label}</a>)}</div>}</div>
+      {page === 'contact' && <div className="mt-7 flex flex-wrap gap-3">{[['faq', 'Browse FAQs'], ['returns', 'Returns guide']].map(([slug, label]) => <a href={`#/${slug}`} key={slug} className="inline-flex min-h-11 items-center rounded-xl bg-[#143cba] px-5 text-sm font-bold text-white">{label}</a>)}</div>}</div>
     </div>
   </div>
 }
@@ -77,12 +70,11 @@ const descriptions: Record<number, string> = {
   5: 'Add a warm finishing touch to your favorite corner with a textured ceramic lamp in a versatile white finish.',
   6: 'Take your playlist along with a portable Bluetooth speaker concept in a vibrant blue finish.',
 }
-export function ProductPage({ product: p, products, add, saved, toggleSaved, delivery }: { product: Product; products: Product[]; add: (id: number, qty: number) => void; saved: boolean; toggleSaved: () => void; delivery: () => void }) {
+export function ProductPage({ product: p, products, add, saved, toggleSaved }: { product: Product; products: Product[]; add: (id: number, qty: number) => void; saved: boolean; toggleSaved: () => void }) {
   const [qty, setQty] = useState(1)
   const [tab, setTab] = useState('Overview')
   const [zoom, setZoom] = useState(false)
   const [failed, setFailed] = useState(false)
-  const estimate = new Date(); estimate.setDate(estimate.getDate() + 2)
   const productDescription = p.description || descriptions[p.id] || 'Explore this illustrative sample product from the Amerigoshops demo.'
   return <div className="py-7">
     <nav aria-label="Breadcrumb" className="mb-7 flex flex-wrap gap-3 text-sm text-[#53657d]"><a href="#" className="underline">Home</a><span>/</span><span>{p.category}</span><span>/</span><span>Product details</span></nav>
@@ -92,7 +84,6 @@ export function ProductPage({ product: p, products, add, saved, toggleSaved, del
         <p className="mt-4 text-sm"><span className="text-[#994000]">★★★★★</span> {p.rating} · {p.reviews} sample ratings</p>
         <div className="mt-6 flex flex-wrap items-center gap-3"><strong className="text-4xl text-[#143cba]">{money(p.price)}</strong><s className="text-lg text-[#53657d]">{money(p.old)}</s><span className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-bold text-[#143cba]">Save {money(p.old - p.price)}</span></div>
         <p className="mt-5 text-base leading-7 text-[#53657d]">{productDescription}</p>
-        <div className="mt-6 rounded-2xl border border-[#dce3f1] bg-white p-5"><div className="flex items-center justify-between gap-3"><h2 className="font-bold">Your delivery, your way</h2><button onClick={delivery} className="min-h-11 text-sm font-semibold text-[#143cba] underline">Change</button></div><p className="mt-1 text-sm">Sample arrival: {estimate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</p><p className="mt-2 text-sm text-[#53657d]">Demo availability · Shipping, pickup & delivery options</p></div>
         <div className="mt-6 grid grid-cols-[auto_1fr] gap-3 sm:flex sm:flex-wrap"><label className="flex min-h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm">Qty<select aria-label="Quantity" value={qty} onChange={e => setQty(Number(e.target.value))} className="min-h-11 min-w-12">{Array.from({ length: 10 }, (_, i) => <option key={i + 1}>{i + 1}</option>)}</select></label><button onClick={() => add(p.id, qty)} className="min-h-12 rounded-xl bg-[#ff9b19] px-3 font-bold text-[#111b50] hover:bg-[#ffb34f] sm:flex-1 sm:px-6">Add to cart · {money(p.price * qty)}</button><button aria-pressed={saved} onClick={toggleSaved} className="col-span-2 min-h-12 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold sm:col-span-1">{saved ? '♥ Saved' : '♡ Save'}</button></div>
         <p className="mt-4 text-sm leading-6 text-[#53657d]">Demo product. Specifications and availability are not verified. No payment will be taken.</p>
       </div>

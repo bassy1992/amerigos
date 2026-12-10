@@ -2,11 +2,32 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+class Category(models.Model):
+    name = models.CharField(max_length=80, unique=True)
+    slug = models.SlugField(max_length=80, unique=True)
+    image = models.URLField(max_length=500, blank=True)
+    active = models.BooleanField(default=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ["position", "name"]
+        verbose_name = "shop department"
+        verbose_name_plural = "shop departments"
+
+    def __str__(self):
+        return self.name
+
+
 class Product(models.Model):
     name = models.CharField(max_length=240)
     price = models.DecimalField(max_digits=9, decimal_places=2)
     old_price = models.DecimalField(max_digits=9, decimal_places=2)
-    category = models.CharField(max_length=80, db_index=True)
+    category = models.ForeignKey(
+        Category,
+        on_delete=models.PROTECT,
+        related_name="products",
+        verbose_name="shop department",
+    )
     image = models.URLField(
         max_length=500,
         blank=True,
@@ -84,14 +105,16 @@ class Order(models.Model):
         max_length=20, choices=Status.choices, default=Status.RECEIVED
     )
     payment_status = models.CharField(max_length=20, default="not_processed")
-    shipping_speed = models.CharField(max_length=10, choices=ShippingSpeed.choices)
+    shipping_speed = models.CharField(
+        max_length=10, choices=ShippingSpeed.choices, blank=True
+    )
     first_name = models.CharField(max_length=80)
     last_name = models.CharField(max_length=80)
     email = models.EmailField()
-    street = models.CharField(max_length=255)
-    city = models.CharField(max_length=100)
-    state = models.CharField(max_length=2)
-    zip_code = models.CharField(max_length=5)
+    street = models.CharField(max_length=255, blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=2, blank=True)
+    zip_code = models.CharField(max_length=5, blank=True)
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
     shipping = models.DecimalField(max_digits=12, decimal_places=2)
     tax = models.DecimalField(max_digits=12, decimal_places=2)

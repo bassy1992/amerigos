@@ -2,7 +2,48 @@ from django.conf import settings
 from django.contrib import admin
 from django.utils.html import format_html
 
-from storefront.models import Cart, CartItem, Favorite, Order, OrderItem, Product
+from storefront.models import (
+    Cart,
+    CartItem,
+    Category,
+    Favorite,
+    Order,
+    OrderItem,
+    Product,
+)
+
+
+class ProductInline(admin.TabularInline):
+    model = Product
+    extra = 1
+    fields = (
+        "name",
+        "price",
+        "old_price",
+        "image",
+        "image_upload",
+        "badge",
+        "rating",
+        "review_count",
+        "description",
+        "active",
+    )
+    show_change_link = True
+
+
+@admin.register(Category)
+class CategoryAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "active", "position", "product_count")
+    list_editable = ("active", "position")
+    list_filter = ("active",)
+    search_fields = ("name", "slug")
+    prepopulated_fields = {"slug": ("name",)}
+    inlines = (ProductInline,)
+    ordering = ("position", "name")
+
+    @admin.display(description="Products")
+    def product_count(self, category):
+        return category.products.count()
 
 
 @admin.register(Product)
@@ -11,7 +52,7 @@ class ProductAdmin(admin.ModelAdmin):
     list_display_links = ("name",)
     list_editable = ("active",)
     list_filter = ("category", "active", "badge")
-    search_fields = ("name", "category", "description")
+    search_fields = ("name", "category__name", "description")
     ordering = ("id",)
     list_per_page = 25
 

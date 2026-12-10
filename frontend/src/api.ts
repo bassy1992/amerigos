@@ -11,6 +11,14 @@ export type Product = {
   description: string
 }
 
+export type StoreCategory = {
+  id: number
+  name: string
+  slug: string
+  image: string
+  product_count: number
+}
+
 type ApiProduct = Omit<Product, 'price' | 'old'> & {
   price: string
   old: string
@@ -20,7 +28,6 @@ export type CartResponse = {
   items: { product: ApiProduct; quantity: number; line_total: string }[]
   count: number
   subtotal: string
-  free_shipping_threshold: string
 }
 
 export type CheckoutResponse = {
@@ -34,7 +41,6 @@ export type CheckoutResponse = {
   charged: false
   count: number
   subtotal: string
-  shipping: string
   tax: string
   total: string
   message: string
@@ -44,13 +50,7 @@ export type CheckoutCustomer = {
   first: string
   last: string
   email: string
-  street: string
-  city: string
-  state: string
-  zip: string
 }
-
-type DeliveryPreference = { method: string; zip: string }
 
 let csrfTokenRequest: Promise<string> | undefined
 
@@ -121,6 +121,10 @@ export function cartQuantities(cart: CartResponse): Record<number, number> {
 }
 
 export const api = {
+  getCategories() {
+    return request<{ results: StoreCategory[] }>('categories/')
+      .then(result => result.results)
+  },
   async getProducts(filters: {
     q?: string
     category?: string
@@ -170,31 +174,14 @@ export const api = {
         })
     return result.results.map(product => product.id)
   },
-  getDeliveryPreference() {
-    return request<DeliveryPreference>('delivery-preference/')
-  },
-  saveDeliveryPreference(preference: DeliveryPreference) {
-    return request<DeliveryPreference>('delivery-preference/', {
-      method: 'PUT',
-      body: JSON.stringify(preference),
-    })
-  },
-  checkout(
-    shippingSpeed: 'standard' | 'express',
-    customer: CheckoutCustomer,
-  ) {
+  checkout(customer: CheckoutCustomer) {
     return request<CheckoutResponse>('checkout/', {
       method: 'POST',
       body: JSON.stringify({
         acknowledged: true,
-        shipping_speed: shippingSpeed,
         first_name: customer.first,
         last_name: customer.last,
         email: customer.email,
-        street: customer.street,
-        city: customer.city,
-        state: customer.state,
-        zip: customer.zip,
       }),
     })
   },

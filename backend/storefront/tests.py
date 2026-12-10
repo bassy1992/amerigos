@@ -9,17 +9,21 @@ from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from storefront.models import CartItem, Order, OrderItem, Product
+from storefront.models import CartItem, Category, Order, OrderItem, Product
 
 
 class StorefrontApiTests(TestCase):
     @classmethod
     def setUpTestData(cls):
+        cls.category, _ = Category.objects.get_or_create(
+            name="Home",
+            defaults={"slug": "home"},
+        )
         cls.product = Product.objects.create(
             name="Sample lamp",
             price=Decimal("16.88"),
             old_price=Decimal("24.88"),
-            category="Home",
+            category=cls.category,
             image="https://example.com/lamp.jpg",
             badge="Price drop",
             rating=Decimal("4.6"),
@@ -30,7 +34,7 @@ class StorefrontApiTests(TestCase):
             name="Sample vase",
             price=Decimal("9.99"),
             old_price=Decimal("14.99"),
-            category="Home",
+            category=cls.category,
             image="https://example.com/vase.jpg",
             badge="Special buy",
             rating=Decimal("4.2"),
@@ -46,14 +50,9 @@ class StorefrontApiTests(TestCase):
     def checkout_payload(self, **overrides):
         payload = {
             "acknowledged": True,
-            "shipping_speed": "standard",
             "first_name": "Alex",
             "last_name": "Shopper",
             "email": "alex@example.com",
-            "street": "123 Example Lane",
-            "city": "Sacramento",
-            "state": "ca",
-            "zip": "95829",
         }
         payload.update(overrides)
         return payload
@@ -67,6 +66,28 @@ class StorefrontApiTests(TestCase):
             [self.cheaper_product.id, self.product.id],
         )
         self.assertEqual(response.json()["results"][0]["price"], "9.99")
+
+    def test_category_list_returns_active_database_categories(self):
+        Category.objects.create(name="Kitchen Finds", slug="kitchen-finds", position=1)
+        Category.objects.create(
+            name="Hidden department",
+            slug="hidden-department",
+            active=False,
+        )
+
+        response = self.client.get("/api/categories/")
+
+        self.assertEqual(response.status_code, 200)
+        names = [item["name"] for item in response.json()["results"]]
+        self.assertIn("Kitchen Finds", names)
+        self.assertNotIn("Hidden department", names)
+        self.assertEqual(
+            names,
+            list(
+                Category.objects.filter(active=True)
+                .values_list("name", flat=True)
+            ),
+        )
 
     def test_initial_migration_seeds_frontend_catalog(self):
         response = self.client.get("/api/products/")
@@ -136,7 +157,7 @@ class StorefrontApiTests(TestCase):
                     "name": "Uploaded product",
                     "price": "19.99",
                     "old_price": "25.00",
-                    "category": "Home",
+                    "category": self.category.id,
                     "image": "",
                     "image_upload": image_upload,
                     "badge": "New",
@@ -258,11 +279,13 @@ class StorefrontApiTests(TestCase):
         self.assertEqual(response.json()["status"], Order.Status.RECEIVED)
         self.assertEqual(response.json()["payment_status"], "not_processed")
         self.assertFalse(response.json()["charged"])
-        self.assertEqual(response.json()["total"], "24.26")
+        self.assertEqual(response.json()["total"], "18.27")
         order = Order.objects.get(pk=response.json()["order_id"])
         self.assertEqual(order.customer_name, "Alex Shopper")
-        self.assertEqual(order.state, "CA")
-        self.assertEqual(order.zip_code, "95829")
+        self.assertEqual(order.street, "")
+        self.assertEqual(order.zip_code, "")
+        self.assertEqual(order.shipping_speed, "")
+        self.assertEqual(order.shipping, Decimal("0.00"))
         self.assertEqual(order.items.count(), 1)
         order_item = order.items.get()
         self.assertEqual(order_item.product_name, "Sample lamp")
@@ -292,31 +315,19 @@ class StorefrontApiTests(TestCase):
         self.assertEqual(order_detail.status_code, 200)
         self.assertContains(order_detail, "Sample lamp")
 
-    def test_checkout_applies_free_and_express_shipping(self):
+    def test_checkout_has_no_shipping_fee(self):
         self.post_json("/api/cart/items/", {"product_id": 1, "quantity": 1})
-        standard = self.post_json(
-            "/api/checkout/", self.checkout_payload()
-        )
-        self.assertEqual(standard.json()["shipping"], "0.00")
-        self.assertEqual(standard.json()["tax"], "4.87")
-        self.assertEqual(standard.json()["total"], "63.87")
-
-        self.post_json("/api/cart/items/", {"product_id": 1, "quantity": 1})
-        express = self.post_json(
-            "/api/checkout/", self.checkout_payload(shipping_speed="express")
-        )
-        self.assertEqual(express.json()["shipping"], "12.99")
-        self.assertEqual(express.json()["total"], "76.86")
+        response = self.post_json("/api/checkout/", self.checkout_payload())
+        self.assertEqual(response.json()["tax"], "4.87")
+        self.assertEqual(response.json()["total"], "63.87")
 
     def test_checkout_requires_acknowledgement_and_nonempty_cart(self):
         not_acknowledged = self.post_json("/api/checkout/", {"acknowledged": False})
         self.assertEqual(not_acknowledged.status_code, 400)
 
         self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
-        invalid_speed = self.post_json(
-            "/api/checkout/", self.checkout_payload(shipping_speed="overnight")
-        )
-        self.assertEqual(invalid_speed.status_code, 400)
+        response = self.post_json("/api/checkout/", self.checkout_payload())
+        self.assertEqual(response.status_code, 201)
 
     def test_checkout_validates_customer_details_without_clearing_cart(self):
         self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})

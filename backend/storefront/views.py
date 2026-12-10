@@ -6,16 +6,23 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
-from django.db import transaction
+from django.db import models, transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.middleware.csrf import get_token
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 
-from storefront.models import Cart, CartItem, Favorite, Order, OrderItem, Product
+from storefront.models import (
+    Cart,
+    CartItem,
+    Category,
+    Favorite,
+    Order,
+    OrderItem,
+    Product,
+)
 
 
-FREE_SHIPPING_THRESHOLD = Decimal("35.00")
 TAX_RATE = Decimal("0.0825")
 MAX_ITEM_QUANTITY = 99
 
@@ -44,10 +51,6 @@ def validate_order_customer(payload):
         "first_name": 80,
         "last_name": 80,
         "email": 254,
-        "street": 255,
-        "city": 100,
-        "state": 2,
-        "zip": 5,
     }
     customer = {}
     for field, maximum in limits.items():
@@ -60,13 +63,6 @@ def validate_order_customer(payload):
         validate_email(customer["email"])
     except ValidationError:
         return None, error("email must be a valid email address.")
-    if re.fullmatch(r"[a-zA-Z]{2}", customer["state"]) is None:
-        return None, error("state must contain two letters.")
-    if re.fullmatch(r"\d{5}", customer["zip"]) is None:
-        return None, error("zip must contain exactly five digits.")
-
-    customer["state"] = customer["state"].upper()
-    customer["zip_code"] = customer.pop("zip")
     return customer, None
 
 
@@ -76,7 +72,7 @@ def serialize_product(product):
         "name": product.name,
         "price": str(product.price),
         "old": str(product.old_price),
-        "category": product.category,
+        "category": product.category.name,
         "image": product.display_image_url,
         "badge": product.badge,
         "rating": str(product.rating),
@@ -109,7 +105,6 @@ def serialize_cart(cart):
             "items": [],
             "count": 0,
             "subtotal": "0.00",
-            "free_shipping_threshold": str(FREE_SHIPPING_THRESHOLD),
         }
     items = list(
         CartItem.objects.filter(cart=cart, product__active=True)
@@ -130,7 +125,6 @@ def serialize_cart(cart):
         ],
         "count": sum(item.quantity for item in items),
         "subtotal": str(subtotal),
-        "free_shipping_threshold": str(FREE_SHIPPING_THRESHOLD),
     }
 
 
@@ -158,6 +152,21 @@ def csrf_token(request):
 
 
 @require_http_methods(["GET"])
+def categories(request):
+    results = [
+        {
+            "id": category.id,
+            "name": category.name,
+            "slug": category.slug,
+            "image": category.image,
+            "product_count": category.products.filter(active=True).count(),
+        }
+        for category in Category.objects.filter(active=True).prefetch_related("products")
+    ]
+    return JsonResponse({"results": results})
+
+
+@require_http_methods(["GET"])
 def products(request):
     queryset = Product.objects.filter(active=True)
     search = request.GET.get("q", "").strip()
@@ -167,7 +176,10 @@ def products(request):
     if search:
         queryset = queryset.filter(name__icontains=search)
     if category:
-        queryset = queryset.filter(category__iexact=category)
+        queryset = queryset.filter(category__active=True).filter(
+            models.Q(category__name__iexact=category)
+            | models.Q(category__slug__iexact=category)
+        )
 
     if ordering == "price_asc":
         queryset = queryset.order_by("price", "id")
@@ -331,10 +343,6 @@ def checkout(request):
     customer, invalid = validate_order_customer(payload)
     if invalid:
         return invalid
-    speed = payload.get("shipping_speed", "standard")
-    if not isinstance(speed, str) or speed not in {"standard", "express"}:
-        return error("shipping_speed must be standard or express.")
-
     current_cart = get_cart(request)
     if current_cart is None:
         return error("Your cart is empty.")
@@ -350,18 +358,16 @@ def checkout(request):
     subtotal = sum(
         (item.product.price * item.quantity for item in cart_items), Decimal("0.00")
     )
-    shipping = (
-        Decimal("12.99")
-        if speed == "express"
-        else Decimal("0.00")
-        if subtotal >= FREE_SHIPPING_THRESHOLD
-        else Decimal("5.99")
-    )
+    shipping = Decimal("0.00")
     tax = (subtotal * TAX_RATE).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
     total = subtotal + shipping + tax
 
     order = Order.objects.create(
-        shipping_speed=speed,
+        shipping_speed="",
+        street="",
+        city="",
+        state="",
+        zip_code="",
         subtotal=subtotal,
         shipping=shipping,
         tax=tax,
@@ -395,7 +401,6 @@ def checkout(request):
         "charged": False,
         "count": count,
         "subtotal": str(subtotal),
-        "shipping": str(shipping),
         "tax": str(tax),
         "total": str(total),
         "message": "Demo order recorded. No payment was taken.",
