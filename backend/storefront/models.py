@@ -6,6 +6,11 @@ class Category(models.Model):
     name = models.CharField(max_length=80, unique=True)
     slug = models.SlugField(max_length=80, unique=True)
     image = models.URLField(max_length=500, blank=True)
+    image_upload = models.ImageField(
+        upload_to="categories/",
+        blank=True,
+        help_text="Uploaded to DigitalOcean Spaces when configured.",
+    )
     active = models.BooleanField(default=True)
     position = models.PositiveIntegerField(default=0)
 
@@ -16,6 +21,12 @@ class Category(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def display_image_url(self):
+        if self.image_upload:
+            return self.image_upload.url
+        return self.image
 
 
 class Product(models.Model):
@@ -111,6 +122,7 @@ class Order(models.Model):
     first_name = models.CharField(max_length=80)
     last_name = models.CharField(max_length=80)
     email = models.EmailField()
+    phone_number = models.CharField(max_length=30, blank=True, default="")
     street = models.CharField(max_length=255, blank=True)
     city = models.CharField(max_length=100, blank=True)
     state = models.CharField(max_length=2, blank=True)

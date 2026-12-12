@@ -30,10 +30,23 @@ class ProductInline(admin.TabularInline):
     )
     show_change_link = True
 
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = super().get_readonly_fields(request, obj)
+        if not settings.DEBUG and not settings.DO_SPACES_ENABLED:
+            return (*readonly_fields, "image_upload")
+        return readonly_fields
+
 
 @admin.register(Category)
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ("name", "slug", "active", "position", "product_count")
+    list_display = (
+        "image_preview",
+        "name",
+        "slug",
+        "active",
+        "position",
+        "product_count",
+    )
     list_editable = ("active", "position")
     list_filter = ("active",)
     search_fields = ("name", "slug")
@@ -44,6 +57,22 @@ class CategoryAdmin(admin.ModelAdmin):
     @admin.display(description="Products")
     def product_count(self, category):
         return category.products.count()
+
+    def get_readonly_fields(self, request, obj=None):
+        readonly_fields = super().get_readonly_fields(request, obj)
+        if not settings.DEBUG and not settings.DO_SPACES_ENABLED:
+            return (*readonly_fields, "image_upload")
+        return readonly_fields
+
+    @admin.display(description="Preview")
+    def image_preview(self, category):
+        image_url = category.display_image_url
+        if not image_url:
+            return "No image"
+        return format_html(
+            '<img src="{}" alt="" style="width:48px;height:48px;object-fit:cover;border-radius:10px;">',
+            image_url,
+        )
 
 
 @admin.register(Product)
@@ -151,7 +180,7 @@ class OrderAdmin(admin.ModelAdmin):
         "payment_status",
     )
     list_filter = ("status", "payment_status", "shipping_speed", "created_at")
-    search_fields = ("first_name", "last_name", "email", "zip_code")
+    search_fields = ("first_name", "last_name", "email", "phone_number")
     date_hierarchy = "created_at"
     readonly_fields = (
         "order_number",
@@ -162,6 +191,7 @@ class OrderAdmin(admin.ModelAdmin):
         "first_name",
         "last_name",
         "email",
+        "phone_number",
         "street",
         "city",
         "state",

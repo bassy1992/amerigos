@@ -3,9 +3,11 @@ from pathlib import Path
 
 import dj_database_url
 from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 
 
 def environment_flag(name, default):
@@ -132,7 +134,10 @@ STATICFILES_DIRS = [BASE_DIR / "static"] if (BASE_DIR / "static").is_dir() else 
 WHITENOISE_ROOT = BASE_DIR / "static" / "frontend"
 MEDIA_ROOT = BASE_DIR / "media"
 
-DO_SPACES_BUCKET = os.environ.get("DO_SPACES_BUCKET", "").strip()
+DO_SPACES_BUCKET = (
+    os.environ.get("DO_SPACES_BUCKET", "").strip()
+    or os.environ.get("DO_SPACES_BUCKET_NAME", "").strip()
+)
 DO_SPACES_REGION = os.environ.get("DO_SPACES_REGION", "").strip()
 DO_SPACES_ACCESS_KEY_ID = os.environ.get("DO_SPACES_ACCESS_KEY_ID", "").strip()
 DO_SPACES_SECRET_ACCESS_KEY = os.environ.get("DO_SPACES_SECRET_ACCESS_KEY", "").strip()

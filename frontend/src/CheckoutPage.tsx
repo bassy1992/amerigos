@@ -7,8 +7,9 @@ const sampleCustomer: CheckoutCustomer = {
   first: 'Alex',
   last: 'Shopper',
   email: 'alex@example.com',
+  phone: '+1 202 555 0143',
 }
-const emptyCustomer: CheckoutCustomer = { first: '', last: '', email: '' }
+const emptyCustomer: CheckoutCustomer = { first: '', last: '', email: '', phone: '' }
 const money = (n: number) => `GH₵${n.toFixed(2)}`
 
 function ItemImage({ item }: { item: Item }) {
@@ -79,11 +80,12 @@ export default function CheckoutPage({
             ['first', 'First name', 'text'],
             ['last', 'Last name', 'text'],
             ['email', 'Email address', 'email'],
-          ] as const).map(([key, label, type]) => <label key={key} className={`text-sm font-semibold ${key === 'email' ? 'sm:col-span-2' : ''}`}>{label}<input name={key} type={type} autoComplete="off" required value={customer[key]} maxLength={key === 'email' ? 254 : 80} onChange={event => setCustomer(value => ({ ...value, [key]: event.target.value }))} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal" /></label>)}</div>
+            ['phone', 'Phone number', 'tel'],
+          ] as const).map(([key, label, type]) => <label key={key} className={`text-sm font-semibold ${key === 'email' || key === 'phone' ? 'sm:col-span-2' : ''}`}>{label}<input name={key} type={type} autoComplete={key === 'phone' ? 'tel' : 'off'} required value={customer[key]} maxLength={key === 'email' ? 254 : key === 'phone' ? 30 : 80} pattern={key === 'phone' ? '\\+?[0-9 ().-]{7,30}' : undefined} title={key === 'phone' ? 'Enter 7–15 digits, optionally using +, spaces, parentheses, periods, or hyphens.' : undefined} onChange={event => setCustomer(value => ({ ...value, [key]: event.target.value }))} className="mt-2 min-h-12 w-full rounded-lg border border-slate-300 bg-white px-3 font-normal" /></label>)}</div>
           <button className="mt-7 min-h-12 w-full rounded-xl bg-[#143cba] font-bold text-white">Continue to payment →</button>
         </form>}
         {step === 1 && <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-xl font-bold">2. Payment preview</h2><p className="mt-3 text-sm leading-7 text-[#53657d]">No payment provider is connected. Use the simulated payment method to explore the review step.</p><div className="mt-6 rounded-2xl bg-gradient-to-br from-[#143cba] to-[#090f43] p-7 text-white"><div className="flex justify-between gap-3"><b>Amerigoshops</b><span className="rounded bg-white px-2 py-1 text-xs font-bold text-[#143cba]">DEMO</span></div><p className="mt-10 text-xl tracking-[4px]">•••• •••• •••• 4242</p><p className="mt-4 text-sm text-[#d4ddf8]">Simulated card · No card details required</p></div><p className="mt-5 rounded-xl bg-blue-50 p-4 text-sm leading-6">This card is visual sample data only. No authorization, charge, or payment request will be made.</p><button onClick={() => setStep(2)} className="mt-6 min-h-12 w-full rounded-xl bg-[#143cba] font-bold text-white">Review demo checkout →</button><button onClick={() => setStep(0)} className="mt-2 min-h-11 w-full text-sm font-bold text-[#143cba]">← Back to your details</button></section>}
-        {step === 2 && <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-xl font-bold">3. One last look</h2><div className="mt-6 border-b border-slate-200 pb-5"><div className="flex items-center justify-between"><h3 className="font-bold">Contact details</h3><button onClick={() => setStep(0)} className="min-h-11 text-sm font-bold text-[#143cba] underline">Edit</button></div><p className="text-sm leading-7 text-[#53657d]">{customer.first} {customer.last}<br />{customer.email}</p></div><div className="flex items-center justify-between py-5"><div><h3 className="font-bold">Payment</h3><p className="mt-2 text-sm text-[#53657d]">Simulated card ending in 4242</p></div><button onClick={() => setStep(1)} className="min-h-11 text-sm font-bold text-[#143cba] underline">Edit</button></div>
+        {step === 2 && <section className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8"><h2 className="text-xl font-bold">3. One last look</h2><div className="mt-6 border-b border-slate-200 pb-5"><div className="flex items-center justify-between"><h3 className="font-bold">Contact details</h3><button onClick={() => setStep(0)} className="min-h-11 text-sm font-bold text-[#143cba] underline">Edit</button></div><p className="text-sm leading-7 text-[#53657d]">{customer.first} {customer.last}<br />{customer.email}<br />{customer.phone}</p></div><div className="flex items-center justify-between py-5"><div><h3 className="font-bold">Payment</h3><p className="mt-2 text-sm text-[#53657d]">Simulated card ending in 4242</p></div><button onClick={() => setStep(1)} className="min-h-11 text-sm font-bold text-[#143cba] underline">Edit</button></div>
           <form onSubmit={async event => {
             event.preventDefault()
             if (!accepted || submitting) return

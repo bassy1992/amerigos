@@ -19,6 +19,12 @@ python manage.py migrate
 python manage.py runserver
 ```
 
+For local DigitalOcean Spaces uploads, enter the four `DO_SPACES_*` values in
+`backend\.env` (create the file if it does not exist). Django loads this file
+for local development; it is ignored by Git and excluded from the Docker
+image. On Railway, configure the same values in the service's **Variables**
+settings instead.
+
 The initial migrations populate the sample catalog. The API is available under
 `http://127.0.0.1:8000/api/`.
 
@@ -28,10 +34,14 @@ orders. Products can be managed directly, while cart/favorite session records
 and orders are read-only. Create an administrator account locally with
 `python manage.py createsuperuser`.
 
-In **Storefront → Products**, create a product and either enter an image URL or
-upload an image. Keep **Active** checked for the product to appear in the
-storefront. The frontend reads active products from `/api/products/`; refresh
-the storefront after saving.
+In **Storefront → Shop departments**, create a department and optionally enter
+an image URL or upload an image. Add products on the department page or under
+**Storefront → Products**; products can also use an image URL or uploaded
+image. Uploaded product and department images use the configured default
+storage (DigitalOcean Spaces when its credentials are configured). Keep
+departments and products **Active** to show them in the storefront. The
+frontend reads active departments and products from the API; refresh after
+saving.
 
 Run the frontend in a second terminal with `cd ..\frontend` and `pnpm dev`.
 Vite proxies `/api/` requests to `http://127.0.0.1:8000`; set `DJANGO_API_URL`
@@ -56,15 +66,16 @@ before starting Vite to use a different backend address.
 Cart and favorites are scoped to the anonymous Django session cookie. The
 delivery-preference endpoint remains available for API clients, but the
 storefront does not use it. Checkout requires `acknowledged` and customer
-fields `first_name`, `last_name`, and `email`. The server calculates totals
-from the current cart, applies illustrative 8.25% tax with no shipping charge,
-creates an order with immutable item/price snapshots, then clears the cart.
-New demo orders do not collect address or shipping-speed details. The response
-includes an order number; `charged` is always false and payment details are
-neither requested nor processed. Customer contact details in demo orders are
-persistent and visible to admins, so use sample information only. Expired
-sessions and their associated cart/favorite rows can be cleared periodically
-with `python manage.py purge_expired_shopping_data`.
+fields `first_name`, `last_name`, `email`, and `phone_number`. The server
+calculates totals from the current cart, applies illustrative 8.25% tax with no
+shipping charge, creates an order with immutable item/price snapshots, then
+clears the cart. New demo orders do not collect address or shipping-speed
+details. The response includes an order number; `charged` is always false and
+payment details are neither requested nor processed. Customer contact details,
+including phone numbers, in demo orders are persistent and visible to admins,
+so use sample information only. Expired sessions and their associated
+cart/favorite rows can be cleared periodically with
+`python manage.py purge_expired_shopping_data`.
 
 Unsafe HTTP methods require Django CSRF protection. When calling the API from a
 separate development origin, proxy `/api/` through the frontend dev server or

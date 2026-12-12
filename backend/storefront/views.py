@@ -51,6 +51,7 @@ def validate_order_customer(payload):
         "first_name": 80,
         "last_name": 80,
         "email": 254,
+        "phone_number": 30,
     }
     customer = {}
     for field, maximum in limits.items():
@@ -63,6 +64,12 @@ def validate_order_customer(payload):
         validate_email(customer["email"])
     except ValidationError:
         return None, error("email must be a valid email address.")
+    phone = customer["phone_number"]
+    if re.fullmatch(r"\+?[0-9 ().-]+", phone) is None:
+        return None, error("phone_number must contain only digits and common phone-number punctuation.")
+    digit_count = len(re.sub(r"\D", "", phone))
+    if not 7 <= digit_count <= 15:
+        return None, error("phone_number must contain between 7 and 15 digits.")
     return customer, None
 
 
@@ -158,7 +165,7 @@ def categories(request):
             "id": category.id,
             "name": category.name,
             "slug": category.slug,
-            "image": category.image,
+            "image": category.display_image_url,
             "product_count": category.products.filter(active=True).count(),
         }
         for category in Category.objects.filter(active=True).prefetch_related("products")

@@ -50,6 +50,7 @@ export type CheckoutCustomer = {
   first: string
   last: string
   email: string
+  phone: string
 }
 
 let csrfTokenRequest: Promise<string> | undefined
@@ -182,6 +183,7 @@ export const api = {
         first_name: customer.first,
         last_name: customer.last,
         email: customer.email,
+        phone_number: customer.phone,
       }),
     })
   },

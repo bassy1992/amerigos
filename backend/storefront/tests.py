@@ -2,14 +2,20 @@ import json
 from io import BytesIO
 from decimal import Decimal
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.storage import FileSystemStorage
 from django.test import Client, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
 from storefront.models import CartItem, Category, Order, OrderItem, Product
+
+
+def local_image_storage(field, location):
+    return patch.object(field, "storage", FileSystemStorage(location=location))
 
 
 class StorefrontApiTests(TestCase):
@@ -53,6 +59,7 @@ class StorefrontApiTests(TestCase):
             "first_name": "Alex",
             "last_name": "Shopper",
             "email": "alex@example.com",
+            "phone_number": "+1 202 555 0143",
         }
         payload.update(overrides)
         return payload
@@ -149,7 +156,11 @@ class StorefrontApiTests(TestCase):
 
         with TemporaryDirectory() as media_root, override_settings(
             MEDIA_ROOT=media_root,
+            MEDIA_URL="/media/",
             DO_SPACES_ENABLED=True,
+        ), local_image_storage(
+            Product._meta.get_field("image_upload"),
+            media_root,
         ):
             response = self.client.post(
                 reverse("admin:storefront_product_add"),
@@ -187,6 +198,66 @@ class StorefrontApiTests(TestCase):
 
             self.assertEqual(uploaded_product["image"], product.image_upload.url)
             self.assertTrue(uploaded_product["image"].startswith("/media/products/"))
+
+    def test_admin_uploaded_department_image_is_returned_by_categories_api(self):
+        admin_user = get_user_model().objects.create_superuser(
+            username="department-image-admin",
+            email="department-image-admin@example.com",
+            password="test-password-for-department-image-admin",
+        )
+        self.client.force_login(admin_user)
+
+        image_buffer = BytesIO()
+        Image.new("RGB", (2, 2), color="green").save(image_buffer, format="PNG")
+        image_upload = SimpleUploadedFile(
+            "uploaded-department.png",
+            image_buffer.getvalue(),
+            content_type="image/png",
+        )
+
+        with TemporaryDirectory() as media_root, override_settings(
+            MEDIA_ROOT=media_root,
+            MEDIA_URL="/media/",
+            DO_SPACES_ENABLED=True,
+        ), local_image_storage(
+            Category._meta.get_field("image_upload"),
+            media_root,
+        ):
+            response = self.client.post(
+                reverse("admin:storefront_category_add"),
+                {
+                    "name": "Office",
+                    "slug": "office",
+                    "image": "",
+                    "image_upload": image_upload,
+                    "active": "on",
+                    "position": 0,
+                    "products-TOTAL_FORMS": "0",
+                    "products-INITIAL_FORMS": "0",
+                    "products-MIN_NUM_FORMS": "0",
+                    "products-MAX_NUM_FORMS": "1000",
+                },
+            )
+            self.assertEqual(
+                response.status_code,
+                302,
+                (
+                    response.context["adminform"].form.errors.as_json()
+                    if response.context
+                    else ""
+                ),
+            )
+
+            department_model = Category.objects.get(slug="office")
+            api_response = self.client.get("/api/categories/")
+            department = next(
+                item
+                for item in api_response.json()["results"]
+                if item["id"] == department_model.id
+            )
+
+            self.assertEqual(department["image"], department_model.image_upload.url)
+            self.assertTrue(department["image"].startswith("/media/categories/"))
 
     def test_invalid_ordering_returns_a_client_error(self):
         response = self.client.get("/api/products/?ordering=random")
@@ -282,6 +353,7 @@ class StorefrontApiTests(TestCase):
         self.assertEqual(response.json()["total"], "18.27")
         order = Order.objects.get(pk=response.json()["order_id"])
         self.assertEqual(order.customer_name, "Alex Shopper")
+        self.assertEqual(order.phone_number, "+1 202 555 0143")
         self.assertEqual(order.street, "")
         self.assertEqual(order.zip_code, "")
         self.assertEqual(order.shipping_speed, "")
@@ -338,5 +410,17 @@ class StorefrontApiTests(TestCase):
 
         self.assertEqual(invalid_email.status_code, 400)
         self.assertIn("email", invalid_email.json()["error"])
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(self.client.get("/api/cart/").json()["count"], 1)
+
+    def test_checkout_rejects_invalid_phone_number_without_clearing_cart(self):
+        self.post_json("/api/cart/items/", {"product_id": self.product.id, "quantity": 1})
+
+        invalid_phone = self.post_json(
+            "/api/checkout/", self.checkout_payload(phone_number="not a phone")
+        )
+
+        self.assertEqual(invalid_phone.status_code, 400)
+        self.assertIn("phone_number", invalid_phone.json()["error"])
         self.assertEqual(Order.objects.count(), 0)
         self.assertEqual(self.client.get("/api/cart/").json()["count"], 1)
